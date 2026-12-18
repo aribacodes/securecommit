@@ -1,0 +1,10 @@
+# SecureCommit Policy Configuration
+fail_on:
+  - CRITICAL
+  - HIGH
+
+warn_on:
+  - MEDIUM
+  - LOW
+
+ignore_rules: []
