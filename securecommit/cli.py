@@ -1,9 +1,15 @@
 import typer
 from rich.console import Console
 from securecommit.git_diff import get_staged_context
+from securecommit.scanners.secrets import scan_secrets
 
 app = typer.Typer(help="SecureCommit — Shift-left Pre-Commit & CI/CD Security Assistant")
 console = Console()
+
+
+@app.callback()
+def main():
+    """SecureCommit CLI."""
 
 
 @app.command()
@@ -14,15 +20,22 @@ def scan(path: str = typer.Option(".", help="Path to Git repository")):
         console.print("[green]✓ No staged changes to scan.[/green]")
         raise typer.Exit(code=0)
 
-    console.print(f"[bold cyan]SecureCommit[/bold cyan] inspecting {len(ctx.files)} staged file(s):")
-    for rel_path, sfile in ctx.files.items():
-        tags = []
-        if sfile.is_manifest:
-            tags.append("MANIFEST")
-        if sfile.is_config:
-            tags.append("CONFIG")
-        tag_str = f" [{'/'.join(tags)}]" if tags else ""
-        console.print(f"  • [bold]{rel_path}[/bold]{tag_str} ({len(sfile.added_lines)} added lines)")
+    console.print(f"[bold cyan]SecureCommit[/bold cyan] inspecting {len(ctx.files)} staged file(s)...")
+
+    findings = scan_secrets(ctx)
+
+    if not findings:
+        console.print("[green]✓ No secrets detected in staged changes.[/green]")
+        raise typer.Exit(code=0)
+
+    console.print(f"\n[bold red]✗ Blocked: Found {len(findings)} security issue(s):[/bold red]")
+    for f in findings:
+        console.print(
+            f"  [{f.severity}] [bold]{f.rule_id}[/bold] — {f.file_path}:{f.line_number}\n"
+            f"    Snippet: [dim]{f.code_snippet}[/dim]\n"
+            f"    Fix: {f.remediation}"
+        )
+    raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
