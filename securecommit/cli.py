@@ -3,6 +3,8 @@ from rich.console import Console
 from securecommit.git_diff import get_staged_context
 from securecommit.scanners.secrets import scan_secrets
 from securecommit.scanners.sast_semgrep import scan_sast
+from securecommit.scanners.sca_osv import scan_dependencies
+from securecommit.scanners.config_audit import scan_configs
 
 app = typer.Typer(help="SecureCommit — Shift-left Pre-Commit & CI/CD Security Assistant")
 console = Console()
@@ -26,6 +28,8 @@ def scan(path: str = typer.Option(".", help="Path to Git repository")):
     findings = []
     findings.extend(scan_secrets(ctx))
     findings.extend(scan_sast(ctx))
+    findings.extend(scan_dependencies(ctx))
+    findings.extend(scan_configs(ctx))
 
     if not findings:
         console.print("[green]✓ No security issues detected in staged changes.[/green]")
