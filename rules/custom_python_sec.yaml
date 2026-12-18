@@ -1,0 +1,63 @@
+rules:
+  - id: py-eval-exec-injection
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: exec(...)
+    message: "Use of eval()/exec() allows arbitrary code execution if input is untrusted."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      remediation: "Replace eval() with ast.literal_eval() for safe parsing or refactor to explicit logic."
+
+  - id: py-sql-fstring-injection
+    patterns:
+      - pattern-either:
+          - pattern: $CURSOR.execute(f"...")
+          - pattern: $CURSOR.execute("..." + ...)
+          - pattern: $CURSOR.execute("...".format(...))
+    message: "Potential SQL injection via string formatting/concatenation in query execution."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      remediation: "Use parameterized queries (e.g., cursor.execute('SELECT * FROM users WHERE id = ?', (uid,)))."
+
+  - id: py-requests-verify-false
+    pattern: requests.$METHOD(..., verify=False, ...)
+    message: "TLS certificate verification is disabled (verify=False), exposing traffic to MITM attacks."
+    languages: [python]
+    severity: WARNING
+    metadata:
+      remediation: "Remove verify=False or pass a valid CA bundle path to verify=."
+
+  - id: py-weak-hash-md5-sha1
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+    message: "Weak cryptographic hash algorithm (MD5/SHA1) detected."
+    languages: [python]
+    severity: WARNING
+    metadata:
+      remediation: "Use SHA-256/SHA-512 for integrity checks, or argon2/bcrypt for password hashing."
+
+  - id: py-hardcoded-jwt-secret
+    patterns:
+      - pattern: jwt.encode(..., "...", ...)
+    message: "Hardcoded secret string used to sign JWT tokens."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      remediation: "Load the JWT signing key from environment variables (os.environ['JWT_SECRET'])."
+
+  - id: py-unsafe-yaml-pickle
+    patterns:
+      - pattern-either:
+          - pattern: pickle.loads(...)
+          - pattern: pickle.load(...)
+          - pattern: yaml.load($DATA)
+    message: "Unsafe deserialization detected (pickle or yaml.load without SafeLoader)."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      remediation: "Use json for untrusted data and yaml.safe_load() instead of yaml.load()."
