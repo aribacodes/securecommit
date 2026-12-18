@@ -10,7 +10,8 @@ from securecommit.scanners.secrets import scan_secrets
 from securecommit.scanners.sast_semgrep import scan_sast
 from securecommit.scanners.sca_osv import scan_dependencies
 from securecommit.scanners.config_audit import scan_configs
-
+from securecommit.scanners.sca_osv import scan_dependencies, generate_sbom
+from securecommit.ai_remediator import suggest_ai_fixes
 app = typer.Typer(help="SecureCommit — Shift-left Pre-Commit & CI/CD Security Assistant")
 console = Console()
 
@@ -21,7 +22,11 @@ def main():
 
 
 @app.command()
-def scan(path: str = typer.Option(".", help="Path to Git repository")):
+def scan(
+    path: str = typer.Option(".", help="Path to Git repository"),
+    sbom: bool = typer.Option(False, "--sbom", help="Export CycloneDX sbom.json for staged manifests"),
+    ai_fix: bool = typer.Option(False, "--ai-fix", help="Generate AI remediation patches for non-secret findings"),
+):
     """Scan staged Git changes for secrets, SAST flaws, CVEs, and misconfigs."""
     ctx = get_staged_context(path)
     if not ctx.files:
@@ -36,11 +41,19 @@ def scan(path: str = typer.Option(".", help="Path to Git repository")):
     findings.extend(scan_dependencies(ctx))
     findings.extend(scan_configs(ctx))
 
+    if sbom:
+        sbom_file = generate_sbom(ctx)
+        if sbom_file:
+            console.print(f"[bold green]✓ CycloneDX SBOM written to {sbom_file.name}[/bold green]")
+
+    if ai_fix and findings:
+        console.print("[dim]Generating AI remediation suggestions (secrets excluded)...[/dim]")
+        findings = suggest_ai_fixes(findings)
+
     blocking, warnings = evaluate_findings(findings, ctx.repo_root)
     print_terminal_report(blocking, warnings)
 
     raise typer.Exit(code=1 if blocking else 0)
-
 
 @app.command("install-hook")
 def install_hook(path: str = typer.Option(".", help="Path to Git repository")):
