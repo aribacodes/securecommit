@@ -12,6 +12,7 @@ from securecommit.scanners.sca_osv import scan_dependencies
 from securecommit.scanners.config_audit import scan_configs
 from securecommit.scanners.sca_osv import scan_dependencies, generate_sbom
 from securecommit.ai_remediator import suggest_ai_fixes
+from securecommit.reporter import print_terminal_report, format_markdown_report
 app = typer.Typer(help="SecureCommit — Shift-left Pre-Commit & CI/CD Security Assistant")
 console = Console()
 
@@ -80,6 +81,30 @@ def install_hook(path: str = typer.Option(".", help="Path to Git repository")):
 
     console.print(f"[bold green]✓ Pre-commit hook installed at {hook_path}[/bold green]")
 
+from securecommit.reporter import print_terminal_report, format_markdown_report
 
+
+@app.command("ci-report")
+def ci_report(
+    path: str = typer.Option(".", help="Path to Git repository"),
+    output: str = typer.Option("securecommit-report.md", help="Output Markdown report file"),
+):
+    """Run all scanners and export a GitHub PR-ready Markdown triage report."""
+    ctx = get_staged_context(path)
+    findings = []
+    if ctx.files:
+        findings.extend(scan_secrets(ctx))
+        findings.extend(scan_sast(ctx))
+        findings.extend(scan_dependencies(ctx))
+        findings.extend(scan_configs(ctx))
+
+    blocking, warnings = evaluate_findings(findings, ctx.repo_root)
+    markdown = format_markdown_report(blocking, warnings)
+
+    report_path = Path(ctx.repo_root) / output
+    report_path.write_text(markdown, encoding="utf-8")
+    console.print(f"[bold cyan]✓ CI Markdown report written to {report_path.name}[/bold cyan]")
+
+    raise typer.Exit(code=1 if blocking else 0)
 if __name__ == "__main__":
     app()
